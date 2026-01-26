@@ -1506,7 +1506,54 @@ namespace PadAwan_Force.ViewModels
                     
                     try
                     {
-                        ZipFile.ExtractToDirectory(zipPath, tempDir);
+                        // Secure Zip Extraction
+                        using (var archive = ZipFile.OpenRead(zipPath))
+                        {
+                            long totalExtractedSize = 0;
+                            const long MaxTotalSize = 50 * 1024 * 1024; // 50 MB limit
+                            const long MaxFileSize = 10 * 1024 * 1024;  // 10 MB per file limit
+
+                            foreach (var entry in archive.Entries)
+                            {
+                                // 1. Filter by extension (Allowlist)
+                                if (!entry.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"Skipping non-JSON file: {entry.FullName}");
+                                    continue;
+                                }
+
+                                // 2. Prevent Zip Slip
+                                string destinationPath = Path.GetFullPath(Path.Combine(tempDir, entry.FullName));
+                                string fullDestDir = Path.GetFullPath(tempDir + Path.DirectorySeparatorChar);
+
+                                if (!destinationPath.StartsWith(fullDestDir, StringComparison.Ordinal))
+                                {
+                                    throw new IOException($"Security violation: Zip entry '{entry.FullName}' tries to escape target directory.");
+                                }
+
+                                // 3. Prevent Zip Bomb (Size limits)
+                                if (entry.Length > MaxFileSize)
+                                {
+                                    throw new IOException($"Security violation: File '{entry.FullName}' exceeds maximum size limit.");
+                                }
+
+                                totalExtractedSize += entry.Length;
+                                if (totalExtractedSize > MaxTotalSize)
+                                {
+                                    throw new IOException("Security violation: Total extraction size exceeds limit.");
+                                }
+
+                                // Create directory if needed
+                                string? dirName = Path.GetDirectoryName(destinationPath);
+                                if (!string.IsNullOrEmpty(dirName) && !Directory.Exists(dirName))
+                                {
+                                    Directory.CreateDirectory(dirName);
+                                }
+
+                                // Extract file
+                                entry.ExtractToFile(destinationPath, true);
+                            }
+                        }
                         
                         // Read general.json
                         string generalPath = Path.Combine(tempDir, "general.json");

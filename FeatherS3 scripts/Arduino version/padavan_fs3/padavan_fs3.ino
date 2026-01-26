@@ -77,6 +77,7 @@ bool uploading = false;
 bool generalConfigLoaded = false; // Track if general config is loaded
 bool hostHandshakeDone = false; // Track if PING/PONG handshake completed
 String jsonBuffer = "";
+const size_t MAX_JSON_BUFFER_SIZE = 16384; // 16KB limit to prevent DoS
 String generalConfig = ""; // Store general config in RAM
 int rotaryALastPosition = 0;
 int rotaryBLastPosition = 0;
@@ -419,6 +420,19 @@ void handleSerial() {
     }
     
     if (uploading) {
+      // Check for buffer overflow (DoS prevention)
+      if (jsonBuffer.length() + line.length() + 1 > MAX_JSON_BUFFER_SIZE) {
+        Serial.println("UPLOAD_FAIL: Buffer overflow");
+        uploading = false;
+        jsonBuffer = "";
+        if (displayAvailable) {
+          updateDisplay("Error: Too Big");
+          delay(1000);
+          updateDisplayMode();
+        }
+        return;
+      }
+
       if (jsonBuffer.length() > 0) {
         jsonBuffer += "\n";
       }
