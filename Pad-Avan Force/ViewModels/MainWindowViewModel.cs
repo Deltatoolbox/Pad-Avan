@@ -1542,6 +1542,43 @@ namespace PadAwan_Force.ViewModels
                             return;
                         }
                         
+                        // Validate JSON content before proceeding
+                        try
+                        {
+                            using (JsonDocument doc = JsonDocument.Parse(generalJson))
+                            {
+                                // Basic schema validation for general.json
+                                // "device" property is expected in a valid config
+                                if (!doc.RootElement.TryGetProperty("device", out _))
+                                {
+                                    DisplayText = "❌ Invalid general.json: missing 'device' property";
+                                    System.Diagnostics.Debug.WriteLine("Invalid general.json: missing 'device' property");
+                                    return;
+                                }
+                            }
+
+                            foreach (var layerJson in layerJsonList)
+                            {
+                                using (JsonDocument doc = JsonDocument.Parse(layerJson))
+                                {
+                                    // Basic schema validation for layer JSONs
+                                    // "id" property is expected in a valid layer
+                                    if (!doc.RootElement.TryGetProperty("id", out _))
+                                    {
+                                        DisplayText = "❌ Invalid layer JSON: missing 'id' property";
+                                        System.Diagnostics.Debug.WriteLine("Invalid layer JSON: missing 'id' property");
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                        catch (JsonException ex)
+                        {
+                            DisplayText = $"❌ Invalid JSON in archive: {ex.Message}";
+                            System.Diagnostics.Debug.WriteLine($"Invalid JSON in archive: {ex.Message}");
+                            return;
+                        }
+
                         // Combine into the format the device expects: {"general":{...},"layers":[{...}]}
                         // Build JSON manually to avoid JsonElement struct issues
                         var combinedJsonBuilder = new System.Text.StringBuilder();
