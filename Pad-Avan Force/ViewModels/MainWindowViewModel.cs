@@ -1946,22 +1946,11 @@ namespace PadAwan_Force.ViewModels
 
                 string jsonConfig = Newtonsoft.Json.JsonConvert.SerializeObject(config, Newtonsoft.Json.Formatting.Indented);
                 System.Diagnostics.Debug.WriteLine($"JSON Config: {jsonConfig}");
-                Console.WriteLine($"JSON Config: {jsonConfig}");
+                // Console.WriteLine($"JSON Config: {jsonConfig}"); - Removed to prevent sensitive data leak
                 
                 // Debug: Check if buttons and knobs are included
-                Console.WriteLine($"Layers count: {Layers.Count}");
-                foreach (var layer in Layers)
-                {
-                    Console.WriteLine($"Layer {layer.Name}: Buttons={layer.Buttons.Count}, Knobs={layer.Knobs.Count}");
-                    foreach (var button in layer.Buttons)
-                    {
-                        Console.WriteLine($"  Button {button.Key}: {button.Value.Action} - {button.Value.Key}");
-                    }
-                    foreach (var knob in layer.Knobs)
-                    {
-                        Console.WriteLine($"  Knob {knob.Key}: CCW={knob.Value.CcwAction}, CW={knob.Value.CwAction}, Press={knob.Value.PressAction}");
-                    }
-                }
+                // Loop removed to prevent sensitive data leak (button keys/macros)
+                System.Diagnostics.Debug.WriteLine($"Layers count: {Layers.Count}");
 
                 Console.WriteLine("Calling SendLayerConfigurationAsync...");
                 bool success = await _featherConnection.SendLayerConfigurationAsync(jsonConfig);
