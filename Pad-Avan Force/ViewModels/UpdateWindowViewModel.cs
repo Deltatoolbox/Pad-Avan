@@ -456,6 +456,7 @@ namespace PadAwan_Force.ViewModels
                 
                 // Step 2: Find installer in release assets
                 string? installerUrl = null;
+                long installerSize = 0;
                 if (release.Assets != null)
                 {
                     foreach (var asset in release.Assets)
@@ -463,6 +464,7 @@ namespace PadAwan_Force.ViewModels
                         if (asset.Name != null && asset.Name.EndsWith("-Setup.exe", StringComparison.OrdinalIgnoreCase))
                         {
                             installerUrl = asset.BrowserDownloadUrl;
+                            installerSize = asset.Size;
                             break;
                         }
                     }
@@ -478,7 +480,7 @@ namespace PadAwan_Force.ViewModels
                 // Step 3: Download installer
                 UpdateStatus = "Downloading installer...";
                 UpdateProgress = 20;
-                string installerPath = await DownloadInstallerAsync(installerUrl);
+                string installerPath = await DownloadInstallerAsync(installerUrl, installerSize);
                 
                 if (string.IsNullOrEmpty(installerPath) || !File.Exists(installerPath))
                 {
@@ -524,10 +526,16 @@ namespace PadAwan_Force.ViewModels
             }
         }
 
-        private async Task<string> DownloadInstallerAsync(string downloadUrl)
+        private async Task<string> DownloadInstallerAsync(string downloadUrl, long expectedSize)
         {
             try
             {
+                // Security check: Ensure URL is HTTPS
+                if (!downloadUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new Exception("Insecure download URL. Aborting.");
+                }
+
                 string tempDir = Path.Combine(Path.GetTempPath(), "PadAwan-Force");
                 Directory.CreateDirectory(tempDir);
                 
@@ -543,6 +551,13 @@ namespace PadAwan_Force.ViewModels
                     response.EnsureSuccessStatusCode();
                     
                     long? totalBytes = response.Content.Headers.ContentLength;
+
+                    // Security check: Verify content length if available
+                    if (totalBytes.HasValue && expectedSize > 0 && totalBytes.Value != expectedSize)
+                    {
+                        throw new Exception($"File size mismatch. Expected {expectedSize} bytes, got {totalBytes.Value} bytes.");
+                    }
+
                     long downloadedBytes = 0;
                     
                     using (var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -565,6 +580,18 @@ namespace PadAwan_Force.ViewModels
                         }
                     }
                 }
+
+                // Security check: Verify downloaded file size matches expected size
+                if (expectedSize > 0)
+                {
+                    var fileInfo = new FileInfo(filePath);
+                    if (fileInfo.Length != expectedSize)
+                    {
+                        // Clean up invalid file
+                        try { File.Delete(filePath); } catch { }
+                        throw new Exception($"Download corrupted. Expected {expectedSize} bytes, got {fileInfo.Length} bytes.");
+                    }
+                }
                 
                 UpdateProgressText = "Download complete";
                 return filePath;
@@ -572,6 +599,7 @@ namespace PadAwan_Force.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Download error: {ex.Message}");
+                // Ensure we don't return a path if download failed/was invalid
                 return string.Empty;
             }
         }
