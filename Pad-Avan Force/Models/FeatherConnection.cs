@@ -1007,6 +1007,14 @@ namespace PadAwan_Force.Models
         {
             if (!IsConnected || SerialPort == null || !SerialPort.IsOpen) return false;
 
+            // Security check: Prevent command injection
+            // Reject control characters (like newlines) to prevent executing arbitrary commands
+            if (string.IsNullOrEmpty(mode) || mode.Any(c => char.IsControl(c)))
+            {
+                System.Diagnostics.Debug.WriteLine($"Security Warning: Invalid display mode format blocked: '{mode}'");
+                return false;
+            }
+
             try
             {
                 System.Diagnostics.Debug.WriteLine($"Setting display mode to {mode}, enabled: {enabled}");
@@ -1035,6 +1043,14 @@ namespace PadAwan_Force.Models
         public async Task<bool> SetTimeAsync(string timeString)
         {
             if (!IsConnected || SerialPort == null || !SerialPort.IsOpen) return false;
+
+            // Security check: Prevent command injection
+            // Reject control characters and overly long strings
+            if (string.IsNullOrEmpty(timeString) || timeString.Length > 20 || timeString.Any(c => char.IsControl(c)))
+            {
+                System.Diagnostics.Debug.WriteLine($"Security Warning: Invalid time string format blocked: '{timeString}'");
+                return false;
+            }
 
             try
             {

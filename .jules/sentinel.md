@@ -1,0 +1,4 @@
+## 2024-05-21 - Command Injection via Serial Protocol
+**Vulnerability:** The `FeatherConnection` class used string interpolation to construct serial commands (`SET_DISPLAY_MODE:{mode}`) without validating the input `mode`. If `mode` contained newlines, it could inject arbitrary commands to the connected device. This input could come from a compromised configuration file loaded by the user.
+**Learning:** Even internal protocols over Serial/USB are vulnerable to injection attacks if the input source (config files, UI) is untrusted or can be manipulated. String interpolation for command construction is risky.
+**Prevention:** Always validate and sanitize inputs before using them in command strings. For serial protocols, strictly reject control characters (newlines) in data fields unless the protocol handles escaping.
